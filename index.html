@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuis Kanji 会</title>
+<style>
+:root{--bg:#eef2f0;--card:#fff;--ink:#17242b;--line:#b9c7c2;--accent:#1f4e79;--ok:#1d7a4f;--no:#b3362b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#121a1f;--card:#1c272d;--ink:#e8efec;--line:#43545b;--accent:#8cc4f0;--ok:#63d29b;--no:#ff8a7d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5}
+main{max-width:30rem;margin:0 auto;padding:1.25rem}
+h1{font-size:1.2rem;margin:.25rem 0 1rem}
+p{margin:.5rem 0}
+#info{display:flex;justify-content:space-between}
+progress{width:100%;height:.4rem;accent-color:var(--accent)}
+#kanji{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:4.5rem;text-align:center;margin:1rem auto;padding:1.5rem .5rem;background:var(--card);border:2px solid var(--line);background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--line),var(--line));background-size:1px 100%,100% 1px;background-position:center;background-repeat:no-repeat}
+#kanji span{background:var(--card);padding:0 .3rem}
+button{display:block;width:100%;margin:.5rem 0;padding:.8rem 1rem;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:.4rem;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{cursor:default}
+button.ok{border-color:var(--ok);color:var(--ok);font-weight:700}
+button.no{border-color:var(--no);color:var(--no)}
+.main{text-align:center;border-color:var(--accent);color:var(--accent);font-weight:700}
+li{margin:.3rem 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Kuis kanji 会: cara baca dan arti</h1>
+<div id="quiz">
+  <div id="info"><span id="num"></span><span id="score"></span></div>
+  <progress id="bar" max="24" value="0" aria-label="Kemajuan"></progress>
+  <div id="kanji" lang="ja"><span></span></div>
+  <p id="ask"></p>
+  <div id="opts"></div>
+  <p id="feedback" role="status"></p>
+  <button class="main" id="next" hidden>Soal berikutnya</button>
+</div>
+<div id="result" hidden>
+  <p id="final"></p>
+  <ul id="wrong"></ul>
+  <button class="main" id="retry" hidden>Ulangi yang salah</button>
+  <button class="main" id="restart">Mulai dari awal</button>
+</div>
+</main>
+<script>
+const data=[
+["会社","かいしゃ","perusahaan"],
+["社会","しゃかい","masyarakat"],
+["会場","かいじょう","tempat acara"],
+["機会","きかい","kesempatan"],
+["会議","かいぎ","rapat"],
+["会長","かいちょう","ketua (organisasi), presiden direksi"],
+["会話","かいわ","percakapan"],
+["出会う","であう","berjumpa, bertemu (tanpa direncanakan)"],
+["出会い","であい","perjumpaan"],
+["再会","さいかい","pertemuan kembali"],
+["展覧会","てんらんかい","pameran"],
+["会員","かいいん","anggota"]
+];
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let list,i,score,missed;
+
+function start(qs){
+  list=shuffle(qs||data.flatMap((_,n)=>[[n,1],[n,2]]));
+  i=0;score=0;missed=[];
+  $("bar").max=list.length;
+  $("quiz").hidden=false;$("result").hidden=true;
+  show();
+}
+function show(){
+  const [n,t]=list[i],item=data[n];
+  $("num").textContent=`Soal ${i+1} dari ${list.length}`;
+  $("score").textContent=`Benar: ${score}`;
+  $("bar").value=i;
+  $("kanji").firstElementChild.textContent=item[0];
+  $("ask").textContent=t===1?"Bagaimana cara bacanya?":"Apa artinya?";
+  $("feedback").textContent="";$("next").hidden=true;
+  const others=shuffle([...new Set(data.map(d=>d[t]))].filter(v=>v!==item[t])).slice(0,3);
+  $("opts").replaceChildren(...shuffle([item[t],...others]).map(v=>{
+    const b=document.createElement("button");
+    b.textContent=v;
+    b.onclick=()=>answer(b,item[t]);
+    return b;
+  }));
+}
+function answer(btn,right){
+  const item=data[list[i][0]];
+  for(const b of $("opts").children){b.disabled=true;if(b.textContent===right){b.classList.add("ok");b.textContent="✓ "+right}}
+  if(btn.classList.contains("ok")){score++;}
+  else{btn.classList.add("no");btn.textContent="✗ "+btn.textContent;missed.push(list[i])}
+  $("score").textContent=`Benar: ${score}`;
+  $("feedback").textContent=`${item[0]} (${item[1]}): ${item[2]}`;
+  $("next").textContent=i===list.length-1?"Lihat hasil":"Soal berikutnya";
+  $("next").hidden=false;
+}
+$("next").onclick=()=>{
+  if(++i<list.length)return show();
+  $("quiz").hidden=true;$("result").hidden=false;
+  $("final").textContent=`Skor kamu ${score} dari ${list.length}.`;
+  const words=[...new Set(missed.map(q=>q[0]))];
+  $("wrong").replaceChildren(...words.map(n=>{const li=document.createElement("li");li.textContent=`${data[n][0]} (${data[n][1]}): ${data[n][2]}`;return li}));
+  $("retry").hidden=!missed.length;
+};
+$("retry").onclick=()=>start(missed);
+$("restart").onclick=()=>start();
+start();
+</script>
+</body>
+</html>
